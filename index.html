@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zapia Games: Espião & Duvido</title>
+    <style>
+        :root { --primary: #00adb5; --bg: #121212; --card: #1e1e1e; --accent: #ff5722; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); color: #fff; text-align: center; margin: 0; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: var(--card); padding: 25px; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h2 { color: var(--primary); }
+        input, button, select { width: 100%; padding: 12px; margin: 8px 0; border-radius: 8px; border: none; font-size: 16px; box-sizing: border-box; }
+        input, select { background: #2d2d2d; color: #fff; text-align: center; }
+        button { background: var(--primary); color: #fff; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        button:hover { opacity: 0.8; }
+        button:disabled { opacity: 0.3 !important; cursor: not-allowed !important; }
+        .escondido { display: none; }
+        .player-list { list-style: none; padding: 0; text-align: left; }
+        .player-list li { padding: 10px; background: #292929; margin-bottom: 5px; border-radius: 5px; border-left: 4px solid var(--primary); display: flex; justify-content: space-between; align-items: center; }
+        .turno-piscando { background: #ff9800 !important; font-weight: bold; animation: piscar 1s infinite alternate; }
+        @keyframes piscar { from { opacity: 1; } to { opacity: 0.6; } }
+        .carta { background: #fff; color: #000; padding: 10px; border-radius: 6px; font-weight: bold; margin: 4px; display: inline-block; cursor: pointer; min-width: 30px; }
+        .carta.selecionada { background: var(--primary); color: #fff; transform: translateY(-5px); box-shadow: 0 5px 10px rgba(0,0,0,0.5); }
+        .badge { background: var(--accent); padding: 2px 8px; border-radius: 4px; font-size: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- LOGIN -->
+    <div id="tela-login">
+        <h2>Zapia Games Online</h2>
+        <input type="text" id="nome-jogador" placeholder="Seu Apelido">
+        <input type="text" id="codigo-sala" placeholder="Código da Sala (para entrar)">
+        <button id="btn-entrar">Entrar na Sala</button>
+        <hr style="border-color: #333">
+        <label>Total de Jogadores (Incluindo você):</label>
+        <select id="max-jogadores">
+            <option value="3">3 Jogadores</option>
+            <option value="4">4 Jogadores</option>
+            <option value="5">5 Jogadores</option>
+            <option value="6">6 Jogadores</option>
+            <option value="8">8 Jogadores</option>
+        </select>
+        <button id="btn-criar" style="background: #252525; border: 1px solid #444;">Criar Nova Sala</button>
+    </div>
+
+    <!-- LOBBY -->
+    <div id="tela-lobby" class="escondido">
+        <h2>Sala: <span id="id-sala-exibido" style="color: var(--accent);"></span></h2>
+        <p style="font-weight: bold;">Status: <span id="txt-status-lobby">Aguardando...</span></p>
+        <p>Jogadores Conectados: <span id="count-jogadores">0</span> de <span id="max-vagas">0</span></p>
+        <ul id="lista-jogadores" class="player-list"></ul>
+        
+        <div id="controles-criador" class="escondido">
+            <button id="btn-iniciar-espiao" style="background: var(--accent);" disabled>Iniciar Espião</button>
+            <button id="btn-iniciar-duvido" style="background: #4caf50;" disabled>Iniciar Duvido!</button>
+        </div>
+        <p id="msg-convidado" style="color: #aaa; font-size: 14px;" class="escondido">Aguardando o Dono da sala iniciar...</p>
+    </div>
+
+    <!-- JOGO: ESPIÃO -->
+    <div id="tela-jogo-espiao" class="escondido">
+        <h3 style="color: var(--accent);">Quem é o Espião?</h3>
+        <div style="background: #2d2d2d; padding: 15px; border-radius: 10px; border: 2px dashed var(--accent);">
+            <small style="color: #aaa;">SUA PALAVRA SECRETA</small>
+            <h1 id="palavra-secreta" style="margin: 5px 0;">-</h1>
+        </div>
+        <ul id="lista-jogadores-espiao" class="player-list" style="margin-top: 15px;"></ul>
+        <button id="btn-passar-vez" class="escondido" style="background: #ff9800;">Dica Falada! Passar Vez</button>
+        
+        <div id="painel-votacao" style="margin-top: 20px;">
+            <button id="btn-abrir-voto" style="background: #e91e63;">Abrir Votação / Eliminar</button>
+            <div id="zona-votos" class="escondido">
+                <p>Em quem você vota para ser o espião?</p>
+                <div id="botoes-voto"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- JOGO: DUVIDO -->
+    <div id="tela-jogo-duvido" class="escondido">
+        <h3>Jogo: Duvido!</h3>
+        <div style="background: #1a4a1a; padding: 15px; border-radius: 10px; margin-bottom: 15px; border: 2px solid #2e7d32;">
+            <p>Mesa: <span id="info-mesa" style="font-weight: bold; color: #ffeb3b;">Vazia</span></p>
+            <button id="btn-duvido" style="background: #f44336; width: 80%;">DUVIDO!</button>
+        </div>
+        <div id="container-cartas">
+            <p>Suas Cartas:</p>
+            <div id="minhas-cartas" style="margin-bottom: 10px;"></div>
+            <div style="display: flex; gap: 5px;">
+                <select id="valor-alegacao">
+                    <option value="A">As</option><option value="2">2</option><option value="3">3</option>
+                    <option value="4">4</option><option value="J">Valete</option><option value="Q">Dama</option><option value="K">Rei</option>
+                </select>
+                <button id="btn-jogar-cartas" style="background: #4caf50;">Jogar</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-app.js";
+    import { getDatabase, ref, set, onValue, update, get } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-database.js";
+
+    const firebaseConfig = {
+        apiKey: "AIzaSyDrf0CFsoWCVyDcRpPj4kpCRSuxkpZIi_M",
+        authDomain: "duvido-5a4da.firebaseapp.com",
+        databaseURL: "https://duvido-5a4da-default-rtdb.firebaseio.com",
+        projectId: "duvido-5a4da",
+        storageBucket: "duvido-5a4da.firebasestorage.app",
+        messagingSenderId: "7601848783",
+        appId: "1:7601848783:web:19bc362d44e804c10e92ba"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    let minhaSala = "";
+    let meuPlayerId = "p_" + Math.random().toString(36).substr(2, 5);
+    let meuNome = "";
+    let cartasSelecionadasIndices = [];
+
+    // --- CRIAR SALA ---
+    document.getElementById('btn-criar').onclick = () => {
+        meuNome = document.getElementById('nome-jogador').value.trim();
+        const max = document.getElementById('max-jogadores').value;
+        if(!meuNome) return alert("Digite seu apelido!");
+        minhaSala = Math.floor(1000 + Math.random() * 9000).toString();
+        
+        // Criador já entra como primeiro jogador
+        const updates = {};
+        updates[`salas/${minhaSala}`] = { status: "esperando", maxVagas: max, criador: meuPlayerId };
+        updates[`salas/\({minhaSala}/jogadores/\){meuPlayerId}`] = { nome: meuNome, voto: "" };
+
+        update(ref(db), updates).then(() => entrarNoLobby());
+    };
+
+    // --- ENTRAR NA SALA ---
+    document.getElementById('btn-entrar').onclick = () => {
+        meuNome = document.getElementById('nome-jogador').value.trim();
+        minhaSala = document.getElementById('codigo-sala').value.trim();
+        if(!meuNome || !minhaSala) return alert("Preencha seu nome e o código!");
+
+        get(ref(db, `salas/${minhaSala}`)).then(snap => {
+            if(!snap.exists()) return alert("Sala não existe!");
+            const sala = snap.val();
+            const atual = Object.keys(sala.jogadores || {}).length;
+            if(atual >= parseInt(sala.maxVagas)) return alert("Sala lotada!");
+
+            set(ref(db, `salas/\({minhaSala}/jogadores/\){meuPlayerId}`), { nome: meuNome, voto: "" })
+                .then(() => entrarNoLobby());
+        });
+    };
+
+    function entrarNoLobby() {
+        document.getElementById('tela-login').classList.add('escondido');
+        document.getElementById('tela-lobby').classList.remove('escondido');
+        document.getElementById('id-sala-exibido').innerText = minhaSala;
+        
+        onValue(ref(db, `salas/${minhaSala}`), (snap) => {
+            const sala = snap.val();
+            if(sala) atualizarInterface(sala);
+        });
+    }
+
+    function atualizarInterface(sala) {
+        const ids = Object.keys(sala.jogadores || {});
+        const total = parseInt(sala.maxVagas);
+        const cheia = ids.length >= total;
+
+        document.getElementById('count-jogadores').innerText = ids.length;
+        document.getElementById('max-vagas').innerText = total;
+        
+        const lista = document.getElementById('lista-jogadores');
+        lista.innerHTML = "";
+        ids.forEach(id => {
+            const li = document.createElement('li');
+            li.innerHTML = `<span>\({sala.jogadores[id].nome}</span> \){id === sala.criador ? '<span class="badge">DONO</span>' : ''}`;
+            lista.appendChild(li);
+        });
+
+        // Controles de Início
+        if(sala.criador === meuPlayerId) {
+            document.getElementById('controles-criador').classList.remove('escondido');
+            document.getElementById('msg-convidado').classList.add('escondido');
+            document.getElementById('btn-iniciar-espiao').disabled = !cheia;
+            document.getElementById('btn-iniciar-duvido').disabled = !cheia;
+            document.getElementById('txt-status-lobby').innerText = cheia ? "Pronta para Iniciar!" : "Aguardando Amigos...";
+        } else {
+            document.getElementById('controles-criador').classList.add('escondido');
+            document.getElementById('msg-convidado').classList.remove('escondido');
+            document.getElementById('txt-status-lobby').innerText = cheia ? "Pronta! O Dono vai iniciar..." : "Aguardando mais gente...";
+        }
+
+        // Navegação
+        if(sala.status === "espiao") rodarEspiao(sala);
+        if(sala.status === "duvido") rodarDuvido(sala);
+        if(sala.status === "esperando") {
+            document.getElementById('tela-lobby').classList.remove('escondido');
+            document.getElementById('tela-jogo-espiao').classList.add('escondido');
+            document.getElementById('tela-jogo-duvido').classList.add('escondido');
+        }
+    }
+
+    // --- INICIAR ESPIÃO ---
+    document.getElementById('btn-iniciar-espiao').onclick = () => {
+        get(ref(db, `salas/${minhaSala}/jogadores`)).then(snap => {
+            const ids = Object.keys(snap.val());
+            const palavras = [{i:"Café", e:"Chá"}, {i:"Praia", e:"Piscina"}, {i:"Marvel", e:"DC"}];
+            const s = palavras[Math.floor(Math.random()*palavras.length)];
+            const espiao = ids[Math.floor(Math.random()*ids.length)];
+            
+            let up = { status: "espiao", turno: ids[0], votacao: false };
+            ids.forEach(id => {
+                up[`jogadores/${id}/palavra`] = (id === espiao ? s.e : s.i);
+                up[`jogadores/${id}/papel`] = (id === espiao ? "espiao" : "inocente");
+                up[`jogadores/${id}/voto`] = "";
+            });
+            update(ref(db, `salas/${minhaSala}`), up);
+        });
+    };
+
+    // --- INICIAR DUVIDO ---
+    document.getElementById('btn-iniciar-duvido').onclick = () => {
+        get(ref(db, `salas/${minhaSala}/jogadores`)).then(snap => {
+            const ids = Object.keys(snap.val());
+            const cartasBase = ["A","2","3","4","J","Q","K"];
+            let deck = [];
+            // Gera baralho suficiente para todos
+            ids.forEach(() => deck.push(...cartasBase.sort(() => Math.random() - 0.5).slice(0, 3)));
+            deck = deck.sort(() => Math.random() - 0.5);
+
+            let up = { status: "duvido", turno: ids[0], mesa: null };
+            ids.forEach((id, i) => {
+                up[`jogadores/${id}/cartas`] = [deck[i*3], deck[i*3+1], deck[i*3+2]];
+            });
+            update(ref(db, `salas/${minhaSala}`), up);
+        });
+    };
+
+    // --- LÓGICA ESPIÃO ---
+    function rodarEspiao(sala) {
+        document.getElementById('tela-lobby').classList.add('escondido');
+        document.getElementById('tela-jogo-espiao').classList.remove('escondido');
+        document.getElementById('palavra-secreta').innerText = sala.jogadores[meuPlayerId].palavra;
+        
+        const listU = document.getElementById('lista-jogadores-espiao');
+        listU.innerHTML = "";
+        Object.keys(sala.jogadores).forEach(id => {
+            const li = document.createElement('li');
+            li.innerText = sala.jogadores[id].nome;
+            if(id === sala.turno) li.className = "turno-piscando";
+            listU.appendChild(li);
+        });
+
+        document.getElementById('btn-passar-vez').className = (sala.turno === meuPlayerId ? "" : "escondido");
+        
+        if(sala.votacao) {
+            document.getElementById('zona-votos').classList.remove('escondido');
+            const bts = document.getElementById('botoes-voto');
+            bts.innerHTML = "";
+            Object.keys(sala.jogadores).forEach(id => {
+                if(id !== meuPlayerId) {
+                    const b = document.createElement('button');
+                    b.innerText = "Eliminar " + sala.jogadores[id].nome;
+                    if(sala.jogadores[meuPlayerId].voto) b.disabled = true;
+                    b.onclick = () => update(ref(db, `salas/\({minhaSala}/jogadores/\){meuPlayerId}`), {voto: id});
+                    bts.appendChild(b);
+                }
+            });
+            contarVotosEspiao(sala);
+        }
+    }
+
+    function contarVotosEspiao(sala) {
+        const ids = Object.keys(sala.jogadores);
+        const votos = ids.map(id => sala.jogadores[id].voto).filter(v => v !== "");
+        if(votos.length === ids.length) {
+            const eleito = votos.sort((a,b) => votos.filter(v=>v===a).length - votos.filter(v=>v===b).length).pop();
+            alert(sala.jogadores[eleito].papel === "espiao" ? "Parabéns! O Espião foi pego." : "Errou! Ele era inocente. O espião venceu!");
+            update(ref(db, `salas/${minhaSala}`), { status: "esperando" });
+        }
+    }
+
+    document.getElementById('btn-passar-vez').onclick = () => {
+        get(ref(db, `salas/${minhaSala}/jogadores`)).then(snap => {
+            const ids = Object.keys(snap.val());
+            const next = ids[(ids.indexOf(meuPlayerId) + 1) % ids.length];
+            update(ref(db, `salas/${minhaSala}`), { turno: next });
+        });
+    };
+    document.getElementById('btn-abrir-voto').onclick = () => update(ref(db, `salas/${minhaSala}`), { votacao: true });
+
+    // --- LÓGICA DUVIDO ---
+    function rodarDuvido(sala) {
+        document.getElementById('tela-lobby').classList.add('escondido');
+        document.getElementById('tela-jogo-duvido').classList.remove('escondido');
+        
+        const m = document.getElementById('minhas-cartas');
+        m.innerHTML = "";
+        (sala.jogadores[meuPlayerId].cartas || []).forEach((c, i) => {
+            const div = document.createElement('div');
+            div.className = "carta " + (cartasSelecionadasIndices.includes(i) ? "selecionada" : "");
+            div.innerText = c;
+            div.onclick = () => {
+                if(cartasSelecionadasIndices.includes(i)) cartasSelecionadasIndices = cartasSelecionadasIndices.filter(x => x !== i);
+                else cartasSelecionadasIndices.push(i);
+                rodarDuvido(sala);
+            };
+            m.appendChild(div);
+        });
+
+        if(sala.mesa) document.getElementById('info-mesa').innerText = `\({sala.mesa.qtd} cartas de \){sala.mesa.valor}`;
+        else document.getElementById('info-mesa').innerText = "Vazia";
+    }
+
+    document.getElementById('btn-jogar-cartas').onclick = () => {
+        if(cartasSelecionadasIndices.length === 0) return alert("Escolha as cartas primeiro!");
+        get(ref(db, `salas/${minhaSala}`)).then(snap => {
+            const sala = snap.val();
+            if(sala.turno !== meuPlayerId) return alert("Não é sua vez!");
+            
+            const reais = cartasSelecionadasIndices.map(i => sala.jogadores[meuPlayerId].cartas[i]);
+            const sobra = sala.jogadores[meuPlayerId].cartas.filter((_, i) => !cartasSelecionadasIndices.includes(i));
+            const ids = Object.keys(sala.jogadores);
+            const next = ids[(ids.indexOf(meuPlayerId) + 1) % ids.length];
+
+            update(ref(db, `salas/${minhaSala}`), {
+                mesa: { qtd: reais.length, valor: document.getElementById('valor-alegacao').value, reais: reais },
+                turno: next,
+                [`jogadores/${meuPlayerId}/cartas`]: sobra
+            });
+            cartasSelecionadasIndices = [];
+            if(sobra.length === 0) alert("Você ficou sem cartas! Se ninguém duvidar, você ganha!");
+        });
+    };
+
+    document.getElementById('btn-duvido').onclick = () => {
+        get(ref(db, `salas/${minhaSala}`)).then(snap => {
+            const mesa = snap.val().mesa;
+            if(!mesa) return;
+            const mentiu = mesa.reais.some(c => c !== mesa.valor);
+            alert(mentiu ? "MENTIU! O jogador perdeu a rodada." : "VERDADE! Você se deu mal.");
+            update(ref(db, `salas/${minhaSala}`), { status: "esperando" });
+        });
+    };
+
+</script>
+</body>
+</html>
